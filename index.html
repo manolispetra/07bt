@@ -1,0 +1,740 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width,initial-scale=1"/>
+<title>007BET — BNB LOTTERY</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"/>
+<link href="https://fonts.googleapis.com/css2?family=Share+Tech+Mono&family=Oswald:wght@300;400;600;700&display=swap" rel="stylesheet"/>
+<script src="https://cdn.jsdelivr.net/npm/ethers@6.10.0/dist/ethers.umd.min.js"></script>
+<style>
+/* ── Reset ───────────────────────────────────────────────────── */
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+:root{
+  --red:   #CC0000;
+  --red2:  #FF1111;
+  --black: #060608;
+  --dark:  #0d0d10;
+  --card:  #111116;
+  --line:  #1e1e26;
+  --dim:   #444455;
+  --text:  #ccccdd;
+  --mono:  'Share Tech Mono', monospace;
+  --head:  'Oswald', sans-serif;
+}
+html{scroll-behavior:smooth}
+body{background:var(--black);color:var(--text);font-family:var(--mono);min-height:100vh;overflow-x:hidden}
+
+/* ── Scanlines overlay ───────────────────────────────────────── */
+body::before{
+  content:'';position:fixed;inset:0;pointer-events:none;z-index:999;
+  background:repeating-linear-gradient(0deg,transparent,transparent 2px,rgba(0,0,0,.18) 2px,rgba(0,0,0,.18) 4px);
+}
+
+/* ── Noise grain ─────────────────────────────────────────────── */
+body::after{
+  content:'';position:fixed;inset:0;pointer-events:none;z-index:998;opacity:.04;
+  background-image:url("data:image/svg+xml,%3Csvg viewBox='0 0 256 256' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+  background-size:256px;
+}
+
+/* ── Nav ─────────────────────────────────────────────────────── */
+nav{
+  display:flex;align-items:center;justify-content:space-between;
+  padding:18px 32px;border-bottom:1px solid var(--line);
+  position:sticky;top:0;z-index:100;background:rgba(6,6,8,.92);backdrop-filter:blur(12px);
+}
+.logo{
+  font-family:var(--head);font-size:26px;font-weight:700;letter-spacing:4px;
+  color:#fff;
+}
+.logo span{color:var(--red);text-shadow:0 0 18px var(--red)}
+#btnConnect{
+  font-family:var(--mono);font-size:12px;letter-spacing:2px;
+  padding:9px 20px;border:1px solid var(--red);background:transparent;
+  color:var(--red);cursor:pointer;transition:.2s;text-transform:uppercase;
+}
+#btnConnect:hover{background:var(--red);color:#fff;box-shadow:0 0 20px rgba(204,0,0,.4)}
+#walletBadge{
+  font-size:11px;letter-spacing:1px;padding:8px 14px;
+  border:1px solid var(--line);color:var(--dim);display:none;
+}
+.dot{display:inline-block;width:7px;height:7px;border-radius:50%;background:#00cc66;
+  margin-right:6px;box-shadow:0 0 6px #00cc66;animation:blink 2s infinite}
+@keyframes blink{0%,100%{opacity:1}50%{opacity:.3}}
+
+/* ── Layout ──────────────────────────────────────────────────── */
+main{max-width:960px;margin:0 auto;padding:40px 20px 80px}
+
+/* ── Hero ────────────────────────────────────────────────────── */
+.hero{text-align:center;padding:60px 0 40px;position:relative}
+.hero-tag{
+  font-size:10px;letter-spacing:5px;color:var(--dim);margin-bottom:16px;
+  text-transform:uppercase
+}
+h1{
+  font-family:var(--head);font-size:clamp(52px,10vw,96px);font-weight:700;
+  line-height:.9;letter-spacing:-1px;color:#fff;
+}
+h1 em{
+  color:var(--red);font-style:normal;
+  text-shadow:0 0 40px rgba(204,0,0,.6),0 0 80px rgba(204,0,0,.3);
+}
+.hero-sub{margin-top:16px;font-size:11px;letter-spacing:3px;color:var(--dim)}
+
+/* ── Prize box ───────────────────────────────────────────────── */
+.prize-wrap{
+  margin:40px auto 0;max-width:400px;
+  border:1px solid var(--red);padding:28px;text-align:center;position:relative;
+  background:linear-gradient(135deg,rgba(204,0,0,.04),transparent);
+}
+.prize-wrap::before,.prize-wrap::after{
+  content:'';position:absolute;width:10px;height:10px;border-color:var(--red);border-style:solid;
+}
+.prize-wrap::before{top:-1px;left:-1px;border-width:2px 0 0 2px}
+.prize-wrap::after{bottom:-1px;right:-1px;border-width:0 2px 2px 0}
+.prize-label{font-size:9px;letter-spacing:4px;color:var(--dim);text-transform:uppercase;margin-bottom:8px}
+.prize-val{
+  font-family:var(--head);font-size:52px;font-weight:700;color:#fff;
+  text-shadow:0 0 20px rgba(255,255,255,.15);
+}
+.prize-val span{color:var(--red)}
+.prize-sub{margin-top:6px;font-size:10px;letter-spacing:2px;color:var(--dim)}
+
+/* ── Grid ────────────────────────────────────────────────────── */
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:16px;margin-top:40px}
+@media(max-width:600px){.grid{grid-template-columns:1fr}}
+.stat{border:1px solid var(--line);padding:20px;background:var(--card)}
+.stat-l{font-size:9px;letter-spacing:3px;color:var(--dim);text-transform:uppercase;margin-bottom:6px}
+.stat-v{font-family:var(--head);font-size:28px;font-weight:600;color:#fff}
+.stat-v small{font-size:13px;font-weight:300;color:var(--dim)}
+
+/* ── Countdown ───────────────────────────────────────────────── */
+.countdown{
+  margin-top:40px;border:1px solid var(--line);padding:28px;text-align:center;
+  background:var(--card);
+}
+.cd-label{font-size:9px;letter-spacing:4px;color:var(--dim);text-transform:uppercase;margin-bottom:16px}
+.cd-digits{display:flex;justify-content:center;gap:8px;align-items:center}
+.cd-unit{text-align:center}
+.cd-num{
+  font-family:var(--head);font-size:44px;font-weight:700;color:#fff;
+  background:var(--dark);padding:8px 14px;min-width:68px;display:block;
+  border:1px solid var(--line);
+  transition:color .1s;
+}
+.cd-num.tick{color:var(--red);text-shadow:0 0 12px var(--red)}
+.cd-sep{font-family:var(--head);font-size:36px;color:var(--dim);margin-bottom:20px}
+.cd-tag{font-size:9px;letter-spacing:2px;color:var(--dim);text-transform:uppercase;margin-top:4px}
+
+/* ── Enter section ───────────────────────────────────────────── */
+.enter-section{margin-top:40px;border:1px solid var(--line);padding:28px;background:var(--card)}
+.section-title{
+  font-family:var(--head);font-size:13px;letter-spacing:4px;color:var(--dim);
+  text-transform:uppercase;border-bottom:1px solid var(--line);padding-bottom:12px;margin-bottom:24px;
+}
+.enter-row{display:flex;gap:10px}
+input[type=text]{
+  flex:1;background:var(--dark);border:1px solid var(--line);color:var(--text);
+  font-family:var(--mono);font-size:11px;padding:12px 14px;outline:none;
+  transition:border-color .2s;
+}
+input[type=text]:focus{border-color:var(--red)}
+input[type=text]::placeholder{color:var(--dim)}
+.btn-primary{
+  font-family:var(--head);font-size:15px;font-weight:600;letter-spacing:3px;
+  padding:12px 28px;border:none;background:var(--red);color:#fff;cursor:pointer;
+  text-transform:uppercase;transition:.2s;white-space:nowrap;
+}
+.btn-primary:hover{background:var(--red2);box-shadow:0 0 24px rgba(204,0,0,.5)}
+.btn-primary:disabled{background:var(--dim);cursor:not-allowed;box-shadow:none}
+
+.info-row{
+  margin-top:12px;display:flex;gap:16px;flex-wrap:wrap;
+  font-size:10px;letter-spacing:1px;color:var(--dim);
+}
+.info-row span{display:flex;align-items:center;gap:4px}
+.info-row b{color:#fff}
+
+/* ── My entry badge ──────────────────────────────────────────── */
+#myBadge{
+  margin-top:16px;padding:10px 14px;border:1px solid rgba(0,204,102,.2);
+  background:rgba(0,204,102,.04);font-size:10px;letter-spacing:2px;
+  color:#00cc66;display:none;text-transform:uppercase;
+}
+
+/* ── Referral ────────────────────────────────────────────────── */
+.ref-section{margin-top:16px}
+.ref-label{font-size:9px;letter-spacing:3px;color:var(--dim);text-transform:uppercase;margin-bottom:8px}
+.ref-link-row{display:flex;gap:8px}
+#refInput{flex:1;font-size:10px}
+.btn-copy{
+  font-family:var(--mono);font-size:10px;letter-spacing:2px;padding:0 16px;
+  border:1px solid var(--line);background:transparent;color:var(--dim);cursor:pointer;
+  text-transform:uppercase;transition:.2s;white-space:nowrap;
+}
+.btn-copy:hover{border-color:var(--red);color:var(--red)}
+.share-row{display:flex;gap:8px;margin-top:8px}
+.btn-share{
+  font-family:var(--mono);font-size:9px;letter-spacing:2px;padding:8px 14px;
+  border:1px solid var(--line);background:transparent;color:var(--dim);cursor:pointer;
+  text-transform:uppercase;transition:.2s;
+}
+.btn-share:hover{border-color:var(--red);color:#fff}
+
+/* ── Draw button ─────────────────────────────────────────────── */
+.draw-section{
+  margin-top:16px;display:flex;align-items:center;justify-content:space-between;
+  padding:14px 20px;border:1px solid var(--line);background:var(--dark);flex-wrap:wrap;gap:10px;
+}
+.draw-info{font-size:10px;letter-spacing:1px;color:var(--dim)}
+#btnDraw{
+  font-family:var(--head);font-size:13px;font-weight:600;letter-spacing:3px;
+  padding:10px 24px;border:1px solid;background:transparent;cursor:pointer;
+  text-transform:uppercase;transition:.2s;
+}
+#btnDraw.ready{border-color:#FFaa00;color:#FFaa00}
+#btnDraw.ready:hover{background:#FFaa00;color:var(--black);box-shadow:0 0 20px rgba(255,170,0,.4)}
+#btnDraw:not(.ready){border-color:var(--line);color:var(--dim);cursor:not-allowed}
+
+/* ── History ─────────────────────────────────────────────────── */
+.history{margin-top:40px}
+.history-title{
+  font-family:var(--head);font-size:13px;letter-spacing:4px;color:var(--dim);
+  text-transform:uppercase;border-bottom:1px solid var(--line);padding-bottom:12px;margin-bottom:20px;
+}
+.win-row{
+  display:flex;align-items:center;justify-content:space-between;
+  padding:12px 0;border-bottom:1px solid var(--line);flex-wrap:wrap;gap:8px;
+}
+.win-round{
+  font-size:9px;letter-spacing:3px;color:var(--dim);text-transform:uppercase;
+  border:1px solid var(--line);padding:3px 8px;min-width:44px;text-align:center;
+}
+.win-addr{font-size:11px;letter-spacing:1px}
+.win-addr a{color:var(--red);text-decoration:none}
+.win-addr a:hover{color:var(--red2)}
+.win-prize{font-family:var(--head);font-size:18px;font-weight:600;color:#fff}
+.win-prize small{font-size:10px;font-weight:300;color:var(--dim)}
+.empty{text-align:center;padding:40px;font-size:11px;letter-spacing:2px;color:var(--dim)}
+
+/* ── Toast ───────────────────────────────────────────────────── */
+#toast{
+  position:fixed;bottom:24px;right:24px;z-index:9999;
+  padding:12px 20px;font-size:11px;letter-spacing:2px;text-transform:uppercase;
+  border:1px solid var(--red);background:var(--dark);color:var(--text);
+  opacity:0;transform:translateY(10px);transition:.3s;pointer-events:none;max-width:320px;
+}
+#toast.show{opacity:1;transform:translateY(0)}
+#toast.ok{border-color:#00cc66;color:#00cc66}
+
+/* ── Admin panel ─────────────────────────────────────────────── */
+#adminPanel{
+  margin-top:40px;border:1px solid rgba(255,170,0,.2);padding:24px;
+  background:rgba(255,170,0,.03);display:none;
+}
+.admin-title{
+  font-size:9px;letter-spacing:4px;color:#FFaa00;text-transform:uppercase;
+  border-bottom:1px solid rgba(255,170,0,.15);padding-bottom:10px;margin-bottom:16px;
+}
+.admin-row{display:flex;gap:10px;margin-bottom:10px;align-items:center}
+.admin-label{font-size:9px;letter-spacing:2px;color:var(--dim);width:90px;text-transform:uppercase;flex-shrink:0}
+.btn-admin{
+  font-family:var(--mono);font-size:10px;letter-spacing:2px;padding:8px 16px;
+  border:1px solid rgba(255,170,0,.4);background:transparent;color:#FFaa00;
+  cursor:pointer;transition:.2s;text-transform:uppercase;
+}
+.btn-admin:hover{background:rgba(255,170,0,.1)}
+
+/* ── Footer ──────────────────────────────────────────────────── */
+footer{
+  text-align:center;padding:28px;border-top:1px solid var(--line);
+  font-size:9px;letter-spacing:3px;color:var(--dim);text-transform:uppercase;
+}
+
+/* ── Spinner ─────────────────────────────────────────────────── */
+.spin{display:inline-block;animation:spin .6s linear infinite}
+@keyframes spin{to{transform:rotate(360deg)}}
+
+/* ── TX link ─────────────────────────────────────────────────── */
+#txBar{
+  position:fixed;bottom:0;left:0;right:0;z-index:500;
+  padding:8px 20px;background:rgba(6,6,8,.95);border-top:1px solid var(--line);
+  font-size:10px;letter-spacing:1px;display:none;align-items:center;justify-content:center;gap:8px;
+}
+#txBar a{color:var(--red);text-decoration:none}
+#txBar a:hover{color:var(--red2)}
+#txClose{background:none;border:none;color:var(--dim);cursor:pointer;font-size:14px;margin-left:8px}
+</style>
+</head>
+<body>
+
+<!-- ── Nav ─────────────────────────────────────────────────────── -->
+<nav>
+  <div class="logo"><span>007</span>BET</div>
+  <div style="display:flex;gap:10px;align-items:center">
+    <div id="walletBadge"><span class="dot"></span><span id="walletAddr">0x0000…0000</span></div>
+    <button id="btnConnect">Connect</button>
+  </div>
+</nav>
+
+<!-- ── Main ────────────────────────────────────────────────────── -->
+<main>
+
+  <!-- Hero -->
+  <div class="hero">
+    <div class="hero-tag">// BNB Smart Chain Testnet · Round <span id="roundNum">—</span></div>
+    <h1>WIN<br/><em>OR</em><br/>DIE</h1>
+    <div class="hero-sub">0.01 BNB per ticket · 95% to winner · fully on-chain</div>
+
+    <!-- Prize pool -->
+    <div class="prize-wrap">
+      <div class="prize-label">// current prize pool</div>
+      <div class="prize-val" id="prizeVal">0.0000 <span>BNB</span></div>
+      <div class="prize-sub" id="ticketCount">0 entries this round</div>
+    </div>
+  </div>
+
+  <!-- Stats grid -->
+  <div class="grid">
+    <div class="stat">
+      <div class="stat-l">// ticket price</div>
+      <div class="stat-v" id="priceVal">0.01 <small>BNB</small></div>
+    </div>
+    <div class="stat">
+      <div class="stat-l">// winners paid</div>
+      <div class="stat-v" id="winnersCount">0 <small>rounds</small></div>
+    </div>
+    <div class="stat">
+      <div class="stat-l">// your entries</div>
+      <div class="stat-v" id="myEntriesVal">— <small>tickets</small></div>
+    </div>
+    <div class="stat">
+      <div class="stat-l">// win chance</div>
+      <div class="stat-v" id="chanceVal">— <small>%</small></div>
+    </div>
+  </div>
+
+  <!-- Countdown -->
+  <div class="countdown">
+    <div class="cd-label">// next draw in</div>
+    <div class="cd-digits">
+      <div class="cd-unit">
+        <span class="cd-num" id="cdH">00</span>
+        <div class="cd-tag">hrs</div>
+      </div>
+      <span class="cd-sep">:</span>
+      <div class="cd-unit">
+        <span class="cd-num" id="cdM">00</span>
+        <div class="cd-tag">min</div>
+      </div>
+      <span class="cd-sep">:</span>
+      <div class="cd-unit">
+        <span class="cd-num" id="cdS">00</span>
+        <div class="cd-tag">sec</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Enter + referral -->
+  <div class="enter-section">
+    <div class="section-title">// enter the game</div>
+
+    <div class="enter-row">
+      <input type="text" id="refAddr" placeholder="referrer address (optional — leave blank for none)"/>
+      <button class="btn-primary" id="btnEnter" disabled>ENTER &rarr;</button>
+    </div>
+
+    <div class="info-row">
+      <span>Cost: <b id="costLabel">0.01 BNB</b></span>
+      <span>Commission: <b>5%</b> to operator</span>
+      <span>Prize share: <b>95%</b></span>
+    </div>
+
+    <div id="myBadge">✓ you have <span id="myBadgeCount">0</span> entries this round</div>
+
+    <!-- Referral -->
+    <div class="ref-section" id="refSection" style="display:none;margin-top:20px;border-top:1px solid var(--line);padding-top:20px">
+      <div class="ref-label">// your referral link</div>
+      <div class="ref-link-row">
+        <input type="text" id="refInput" readonly/>
+        <button class="btn-copy" id="btnCopy">Copy</button>
+      </div>
+      <div class="share-row">
+        <button class="btn-share" id="btnTweet">↗ X / Twitter</button>
+        <button class="btn-share" id="btnDiscord">↗ Discord</button>
+      </div>
+    </div>
+
+    <!-- Draw -->
+    <div class="draw-section" style="margin-top:20px">
+      <div class="draw-info">Draw is open to anyone once the timer expires &amp; players &gt; 0</div>
+      <button id="btnDraw" disabled>⏳ DRAW LOCKED</button>
+    </div>
+  </div>
+
+  <!-- History -->
+  <div class="history">
+    <div class="history-title">// hall of winners — on-chain verified</div>
+    <div id="historyList"><div class="empty">no draws yet — be the first winner</div></div>
+  </div>
+
+  <!-- Admin panel (only visible to owner) -->
+  <div id="adminPanel">
+    <div class="admin-title">// operator console</div>
+    <div class="admin-row">
+      <span class="admin-label">Pending fees</span>
+      <span id="feesVal" style="font-family:var(--head);font-size:20px;color:#FFaa00">0.0000 BNB</span>
+      <button class="btn-admin" id="btnClaim" style="margin-left:auto">Claim Fees</button>
+    </div>
+  </div>
+
+</main>
+
+<footer>007BET © 2025 · BNB Smart Chain · No trust required</footer>
+
+<!-- Toast -->
+<div id="toast"></div>
+
+<!-- TX bar -->
+<div id="txBar">
+  <span style="color:var(--dim);letter-spacing:2px">TX:</span>
+  <a id="txLink" href="#" target="_blank">—</a>
+  <button id="txClose" onclick="document.getElementById('txBar').style.display='none'">✕</button>
+</div>
+
+<!-- ─────────────────────────────────────────────────────────────── -->
+<script>
+// ══════════════════════════════════════════════════════════════════
+//  007BET — Frontend Logic
+//  Vanilla JS + ethers v6 (CDN). No build step. No node_modules.
+// ══════════════════════════════════════════════════════════════════
+
+// ── CONFIG — change CONTRACT after deploying ───────────────────
+const CONTRACT  = "0xYOUR_DEPLOYED_ADDRESS_HERE";   // ← paste deploy output here
+const CHAIN_ID  = 97;
+const RPC_URL   = "https://data-seed-prebsc-1-s1.binance.org:8545/";
+const EXPLORER  = "https://testnet.bscscan.com";
+const ZERO_ADDR = "0x0000000000000000000000000000000000000000";
+
+// ── ABI (minimal) ──────────────────────────────────────────────
+const ABI = [
+  "function enter(address ref) payable",
+  "function draw() external",
+  "function claimFees() external",
+  "function ticketPrice() view returns (uint256)",
+  "function prizePool() view returns (uint256)",
+  "function pendingFees() view returns (uint256)",
+  "function round() view returns (uint256)",
+  "function timeLeft() view returns (uint256)",
+  "function playerCount() view returns (uint256)",
+  "function myEntries(address) view returns (uint256)",
+  "function owner() view returns (address)",
+  "function getHistory() view returns (tuple(uint256 round,address winner,uint256 prize,uint256 ts)[])",
+  "event Entered(address indexed player, uint256 round)",
+  "event Winner(address indexed winner, uint256 prize, uint256 round)",
+];
+
+// ── State ──────────────────────────────────────────────────────
+let provider, signer, contract, account;
+let countdownSecs = 0, cdInterval;
+let isOwner = false;
+
+// ── Toast ──────────────────────────────────────────────────────
+function toast(msg, ok = false) {
+  const el = document.getElementById("toast");
+  el.textContent = msg;
+  el.className   = "show" + (ok ? " ok" : "");
+  clearTimeout(toast._t);
+  toast._t = setTimeout(() => el.className = "", 3500);
+}
+
+// ── Short address ──────────────────────────────────────────────
+const short = a => a ? `${a.slice(0,6)}…${a.slice(-4)}` : "—";
+
+// ── Show TX bar ────────────────────────────────────────────────
+function showTx(hash) {
+  document.getElementById("txLink").href = `${EXPLORER}/tx/${hash}`;
+  document.getElementById("txLink").textContent = short(hash);
+  document.getElementById("txBar").style.display = "flex";
+}
+
+// ── Connect wallet ─────────────────────────────────────────────
+document.getElementById("btnConnect").onclick = async () => {
+  if (!window.ethereum) { toast("MetaMask not found — install it first"); return; }
+  try {
+    await window.ethereum.request({ method: "eth_requestAccounts" });
+
+    // Switch / add BSC Testnet
+    const hex = "0x" + CHAIN_ID.toString(16);
+    try {
+      await window.ethereum.request({ method: "wallet_switchEthereumChain", params: [{ chainId: hex }] });
+    } catch (e) {
+      if (e.code === 4902) {
+        await window.ethereum.request({
+          method: "wallet_addEthereumChain",
+          params: [{ chainId: hex, chainName: "BSC Testnet",
+            nativeCurrency: { name:"BNB", symbol:"BNB", decimals:18 },
+            rpcUrls: [RPC_URL], blockExplorerUrls: [EXPLORER] }]
+        });
+      }
+    }
+
+    provider = new ethers.BrowserProvider(window.ethereum);
+    signer   = await provider.getSigner();
+    account  = await signer.getAddress();
+    contract = new ethers.Contract(CONTRACT, ABI, signer);
+
+    // UI
+    document.getElementById("walletAddr").textContent  = short(account);
+    document.getElementById("walletBadge").style.display = "flex";
+    document.getElementById("btnConnect").style.display   = "none";
+    document.getElementById("refSection").style.display   = "block";
+    document.getElementById("btnEnter").disabled           = false;
+
+    // Referral link
+    const url = `${location.origin}${location.pathname}?ref=${account}`;
+    document.getElementById("refInput").value = url;
+
+    // Pre-fill ref from URL
+    const urlRef = new URLSearchParams(location.search).get("ref");
+    if (urlRef && urlRef !== account)
+      document.getElementById("refAddr").value = urlRef;
+
+    await refresh();
+    toast("Wallet connected ✓", true);
+  } catch (e) { toast(e.message || "Connection failed"); }
+};
+
+// ── Refresh on-chain data ──────────────────────────────────────
+async function refresh() {
+  if (CONTRACT === "0xYOUR_DEPLOYED_ADDRESS_HERE") return;
+
+  try {
+    const ro = new ethers.JsonRpcProvider(RPC_URL);
+    const c  = new ethers.Contract(CONTRACT, ABI, ro);
+
+    const [price, pool, rnd, left, count, hist] = await Promise.all([
+      c.ticketPrice(), c.prizePool(), c.round(),
+      c.timeLeft(), c.playerCount(), c.getHistory(),
+    ]);
+
+    // Price
+    document.getElementById("priceVal").innerHTML =
+      `${ethers.formatEther(price)} <small>BNB</small>`;
+    document.getElementById("costLabel").textContent =
+      `${ethers.formatEther(price)} BNB`;
+
+    // Pool
+    document.getElementById("prizeVal").innerHTML =
+      `${parseFloat(ethers.formatEther(pool)).toFixed(4)} <span>BNB</span>`;
+
+    // Round / count
+    document.getElementById("roundNum").textContent  = rnd.toString();
+    document.getElementById("ticketCount").textContent =
+      `${count.toString()} entr${count == 1 ? "y" : "ies"} this round`;
+
+    // History
+    document.getElementById("winnersCount").innerHTML =
+      `${hist.length} <small>rounds</small>`;
+    renderHistory(hist);
+
+    // Countdown
+    countdownSecs = Number(left);
+    startCountdown();
+
+    // Draw button
+    updateDrawBtn(Number(left), Number(count));
+
+    // Per-user
+    if (account) {
+      const [mine, ownerAddr, fees] = await Promise.all([
+        c.myEntries(account), c.owner(), c.pendingFees()
+      ]);
+      const myN = Number(mine);
+      document.getElementById("myEntriesVal").innerHTML =
+        `${myN} <small>tickets</small>`;
+
+      const total = Number(count);
+      const chance = total > 0 ? ((myN / total) * 100).toFixed(2) : "0.00";
+      document.getElementById("chanceVal").innerHTML =
+        `${chance} <small>%</small>`;
+
+      if (myN > 0) {
+        document.getElementById("myBadge").style.display = "block";
+        document.getElementById("myBadgeCount").textContent = myN;
+      } else {
+        document.getElementById("myBadge").style.display = "none";
+      }
+
+      // Owner panel
+      isOwner = ownerAddr.toLowerCase() === account.toLowerCase();
+      if (isOwner) {
+        document.getElementById("adminPanel").style.display = "block";
+        document.getElementById("feesVal").textContent =
+          `${parseFloat(ethers.formatEther(fees)).toFixed(6)} BNB`;
+      }
+    }
+  } catch (e) { console.error("refresh error:", e); }
+}
+
+// ── Countdown ──────────────────────────────────────────────────
+function startCountdown() {
+  clearInterval(cdInterval);
+  cdInterval = setInterval(() => {
+    if (countdownSecs > 0) countdownSecs--;
+    const h = Math.floor(countdownSecs / 3600);
+    const m = Math.floor((countdownSecs % 3600) / 60);
+    const s = countdownSecs % 60;
+    const pad = n => String(n).padStart(2, "0");
+    const tick = (id, val) => {
+      const el = document.getElementById(id);
+      const prev = el.textContent;
+      if (prev !== pad(val)) {
+        el.classList.add("tick");
+        setTimeout(() => el.classList.remove("tick"), 150);
+      }
+      el.textContent = pad(val);
+    };
+    tick("cdH", h); tick("cdM", m); tick("cdS", s);
+  }, 1000);
+}
+
+// ── Draw button state ──────────────────────────────────────────
+function updateDrawBtn(left, count) {
+  const btn = document.getElementById("btnDraw");
+  if (left === 0 && count > 0 && account) {
+    btn.textContent = "⚡ DRAW WINNER";
+    btn.className = "ready";
+    btn.disabled  = false;
+  } else {
+    btn.textContent = left > 0 ? "⏳ DRAW LOCKED" : "NO PLAYERS YET";
+    btn.className = "";
+    btn.disabled  = true;
+  }
+}
+
+// ── Render history ─────────────────────────────────────────────
+function renderHistory(hist) {
+  const list = document.getElementById("historyList");
+  if (!hist || hist.length === 0) {
+    list.innerHTML = `<div class="empty">no draws yet — be the first winner</div>`;
+    return;
+  }
+  list.innerHTML = [...hist].reverse().slice(0, 10).map(w => {
+    const prize  = parseFloat(ethers.formatEther(w.prize)).toFixed(4);
+    const date   = new Date(Number(w.ts) * 1000).toLocaleDateString("en-US",
+      { month:"short", day:"numeric", year:"numeric" });
+    return `
+    <div class="win-row">
+      <span class="win-round">#${w.round}</span>
+      <span class="win-addr">
+        <a href="${EXPLORER}/address/${w.winner}" target="_blank">${short(w.winner)}</a>
+        <span style="font-size:9px;color:var(--dim);margin-left:8px">${date}</span>
+      </span>
+      <span class="win-prize">${prize} <small>BNB</small></span>
+    </div>`;
+  }).join("");
+}
+
+// ── Enter ──────────────────────────────────────────────────────
+document.getElementById("btnEnter").onclick = async () => {
+  if (!signer) { toast("Connect wallet first"); return; }
+  const btn = document.getElementById("btnEnter");
+  btn.disabled   = true;
+  btn.innerHTML  = '<span class="spin">⟳</span> CONFIRMING…';
+
+  try {
+    const price  = await contract.ticketPrice();
+    const refRaw = document.getElementById("refAddr").value.trim();
+    const ref    = (refRaw && ethers.isAddress(refRaw) && refRaw !== account)
+      ? refRaw : ZERO_ADDR;
+
+    const tx = await contract.enter(ref, { value: price });
+    toast("Transaction sent — waiting…");
+    await tx.wait();
+    showTx(tx.hash);
+    toast("Entered! Good luck, Agent.", true);
+    await refresh();
+  } catch (e) {
+    toast(e?.reason || e?.message || "Transaction failed");
+  } finally {
+    btn.disabled  = false;
+    btn.innerHTML = "ENTER &rarr;";
+  }
+};
+
+// ── Draw ───────────────────────────────────────────────────────
+document.getElementById("btnDraw").onclick = async () => {
+  if (!signer) return;
+  const btn = document.getElementById("btnDraw");
+  btn.disabled  = true;
+  btn.innerHTML = '<span class="spin">⟳</span> DRAWING…';
+  try {
+    const tx = await contract.draw();
+    toast("Draw transaction sent…");
+    await tx.wait();
+    showTx(tx.hash);
+    toast("Winner drawn! 🏆", true);
+    await refresh();
+  } catch (e) {
+    toast(e?.reason || e?.message || "Draw failed");
+    btn.disabled = false;
+    btn.innerHTML = "⚡ DRAW WINNER";
+  }
+};
+
+// ── Claim fees ─────────────────────────────────────────────────
+document.getElementById("btnClaim").onclick = async () => {
+  try {
+    const tx = await contract.claimFees();
+    await tx.wait();
+    showTx(tx.hash);
+    toast("Fees claimed.", true);
+    await refresh();
+  } catch (e) { toast(e?.reason || e?.message || "Failed"); }
+};
+
+// ── Copy referral ──────────────────────────────────────────────
+document.getElementById("btnCopy").onclick = () => {
+  const val = document.getElementById("refInput").value;
+  if (!val) return;
+  navigator.clipboard.writeText(val).then(() => toast("Referral link copied ✓", true));
+};
+
+// ── Social share ───────────────────────────────────────────────
+document.getElementById("btnTweet").onclick = () => {
+  const link = document.getElementById("refInput").value;
+  const text = encodeURIComponent(
+    `🎰 007BET — win BNB on-chain, no trust required.\n0.01 BNB per ticket. Refer friends for bonus entries.\n\n${link}\n\n#007BET #BNB #BSC #Crypto`
+  );
+  window.open(`https://twitter.com/intent/tweet?text=${text}`, "_blank");
+};
+document.getElementById("btnDiscord").onclick = () => {
+  const link = document.getElementById("refInput").value;
+  navigator.clipboard.writeText(
+    `🎰 007BET · BNB lottery on-chain · get a bonus entry with my ref: ${link}`
+  ).then(() => toast("Discord msg copied — paste in your server ✓", true));
+};
+
+// ── Account / chain change ─────────────────────────────────────
+if (window.ethereum) {
+  window.ethereum.on("accountsChanged", () => location.reload());
+  window.ethereum.on("chainChanged",    () => location.reload());
+}
+
+// ── Auto-refresh every 15 s ────────────────────────────────────
+setInterval(() => refresh(), 15000);
+
+// ── Initial read-only load ─────────────────────────────────────
+(async () => {
+  if (CONTRACT === "0xB5BF1F7c75919304E2290448a1F8F49eBE3Ef903") {
+    document.querySelector(".hero-tag").textContent =
+      "⚠ Set CONTRACT address in index.html then redeploy";
+    return;
+  }
+  await refresh();
+})();
+</script>
+</body>
+</html>
